@@ -383,18 +383,18 @@ class Request {
       );
       final location = response.headers['location']?.firstOrNull;
       if (location != null && location.contains('/releases/tag/')) {
-        final remoteVersion = location.split('/').last.trim();
-        if (remoteVersion.isNotEmpty) {
-          final version = globalState.packageInfo.version;
-          final compared = utils.compareVersions(
-            remoteVersion.replaceAll('v', ''),
-            version,
+        final tagName = Uri.tryParse(location)?.pathSegments.lastOrNull;
+        if (tagName != null && tagName.isNotEmpty) {
+          final packageInfo = globalState.packageInfo;
+          final hasUpdate = AppUpdater.hasUpdate(
+            tagName: tagName,
+            installedVersion: packageInfo.version,
+            installedBuildNumber: packageInfo.buildNumber,
+            isPrerelease: globalState.isPreRelease,
           );
-          final hasUpdate =
-              compared > 0 || (compared == 0 && globalState.isPreRelease);
           if (!hasUpdate) return null;
           return {
-            'tag_name': remoteVersion,
+            'tag_name': tagName,
             'html_url': 'https://github.com/$repository/releases/latest',
           };
         }

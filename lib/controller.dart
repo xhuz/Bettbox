@@ -1826,7 +1826,10 @@ class AppController {
         (now - lastCheckTime) > const Duration(days: 28).inMilliseconds;
 
     if (appUpdater.isSupported && !globalState.isPre) {
-      unawaited(appUpdater.removeVersion(globalState.packageInfo.version));
+      final packageInfo = globalState.packageInfo;
+      unawaited(
+        appUpdater.removeVersion(packageInfo.version, packageInfo.buildNumber),
+      );
     }
 
     if (!isAutoCheck && !forceCheck) return;

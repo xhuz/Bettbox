@@ -54,16 +54,35 @@ open "\$3"
 
   bool get isSupported => _assetSuffix.isNotEmpty && !appPath.isPortable;
 
-  String releaseTagUrl(String tagName) =>
-      'https://github.com/$repository/releases/tag/$tagName';
+  static String _tagVersion(String tagName) =>
+      tagName.startsWith('v') ? tagName.substring(1) : tagName;
 
-  String assetName(String tagName) {
-    final version = tagName.startsWith('v') ? tagName.substring(1) : tagName;
-    return 'Bettbox-$version-$_assetSuffix';
+  static bool hasUpdate({
+    required String tagName,
+    required String installedVersion,
+    required String installedBuildNumber,
+    required bool isPrerelease,
+  }) {
+    final remoteVersion = _tagVersion(tagName);
+    final hasBuildNumber = remoteVersion.contains('+');
+    final localVersion = hasBuildNumber
+        ? '$installedVersion+${int.tryParse(installedBuildNumber) ?? 0}'
+        : installedVersion;
+    final compared = utils.compareVersions(remoteVersion, localVersion);
+    return compared > 0 || (compared == 0 && isPrerelease && !hasBuildNumber);
   }
 
+  String releaseTagUrl(String tagName) =>
+      'https://github.com/$repository/releases/tag/${Uri.encodeComponent(tagName)}';
+
+  String assetName(String tagName) =>
+      'Bettbox-${_tagVersion(tagName).split('+').first}-$_assetSuffix';
+
+  String _cacheName(String tagName) =>
+      'Bettbox-${_tagVersion(tagName)}-$_assetSuffix';
+
   String _url(String tagName, String name) =>
-      'https://github.com/$repository/releases/download/$tagName/$name';
+      'https://github.com/$repository/releases/download/${Uri.encodeComponent(tagName)}/$name';
 
   Future<Directory> get _dir async {
     final tempDir = await appPath.tempDir.future;
@@ -72,15 +91,21 @@ open "\$3"
 
   Future<File?> findDownloaded(String tagName) async {
     final dir = await _dir;
-    final file = File(join(dir.path, assetName(tagName)));
+    final file = File(join(dir.path, _cacheName(tagName)));
     return file.existsSync() ? file : null;
   }
 
-  Future<void> removeVersion(String version) async {
+  Future<void> removeVersion(String version, String buildNumber) async {
     final dir = await _dir;
-    final path = join(dir.path, assetName(version));
-    for (final file in [File(path), File('$path.part')]) {
-      if (file.existsSync()) await file.delete();
+    final versions = [
+      version,
+      if (buildNumber.isNotEmpty) '$version+$buildNumber',
+    ];
+    for (final tagVersion in versions) {
+      final path = join(dir.path, _cacheName(tagVersion));
+      for (final file in [File(path), File('$path.part')]) {
+        if (file.existsSync()) await file.delete();
+      }
     }
   }
 
@@ -105,10 +130,11 @@ open "\$3"
     _cancelToken?.cancel();
     final cancelToken = _cancelToken = CancelToken();
     final name = assetName(tagName);
+    final cacheName = _cacheName(tagName);
     final dir = await _dir;
     await dir.create(recursive: true);
-    await clear(keep: name);
-    final target = File(join(dir.path, name));
+    await clear(keep: cacheName);
+    final target = File(join(dir.path, cacheName));
     if (target.existsSync()) return target;
 
     final expected = await _fetchChecksum(tagName, name);
