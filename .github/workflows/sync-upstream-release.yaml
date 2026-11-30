@@ -1,0 +1,69 @@
+name: Sync upstream stable release
+
+on:
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: sync-upstream-release
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'xhuz/Bettbox' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      UPSTREAM_REPO: appshubcc/Bettbox
+      BASE_BRANCH: main
+      # Optional fine-grained PAT scoped to this fork with Contents,
+      # Pull requests, and Workflows write access for workflow-file updates.
+      GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+
+      - name: Open a PR for the latest stable release
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          release="$(gh api "repos/$UPSTREAM_REPO/releases/latest")"
+          tag="$(jq -er '.tag_name | select(length > 0)' <<< "$release")"
+          release_url="$(jq -er '.html_url | select(length > 0)' <<< "$release")"
+          tag_ref="refs/tags/$tag"
+          git check-ref-format "$tag_ref"
+
+          # Fetch only the upstream tag and peel it to a commit, bypassing fork tags.
+          git fetch --no-tags "${GITHUB_SERVER_URL}/${UPSTREAM_REPO}.git" "$tag_ref"
+          upstream_sha="$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
+          printf 'Upstream release %s points to %s\n' "$tag" "$upstream_sha"
+
+          if git merge-base --is-ancestor "$upstream_sha" HEAD; then
+            printf '%s is already included in %s.\n' "$tag" "$BASE_BRANCH"
+            exit 0
+          fi
+
+          branch="sync/upstream-$upstream_sha"
+          pulls="repos/$GITHUB_REPOSITORY/pulls"
+          existing_pr="$(gh api --method GET "$pulls" \
+            -f "head=${GITHUB_REPOSITORY_OWNER}:$branch" \
+            -f "base=$BASE_BRANCH" -f state=all --jq '.[0].html_url // empty')"
+          if [[ -n "$existing_pr" ]]; then
+            printf 'Sync PR already exists: %s\n' "$existing_pr"
+            exit 0
+          fi
+
+          git -c push.followTags=false push origin "$upstream_sha:refs/heads/$branch"
+          body="$(printf 'Upstream release: [%s](%s)\n\nThis PR starts at upstream commit `%s`. Use a merge commit so future runs can recognize that this release was integrated.\n' \
+            "$tag" "$release_url" "$upstream_sha")"
+          gh api --method POST "$pulls" \
+            -f "head=$branch" -f "base=$BASE_BRANCH" \
+            -f "title=Sync upstream release $tag" -f "body=$body" \
+            --jq '.html_url'
