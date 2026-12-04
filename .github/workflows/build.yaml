@@ -85,14 +85,14 @@ jobs:
             os: macos-26
             arch: arm64
           - platform: macos
-            os: macos-26
+            os: macos-26-intel
             arch: amd64
           - platform: macos
             os: macos-26
             arch: arm64
             standard: true
           - platform: macos
-            os: macos-26
+            os: macos-26-intel
             arch: amd64
             standard: true
           - platform: linux
