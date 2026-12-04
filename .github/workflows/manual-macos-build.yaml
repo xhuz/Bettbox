@@ -8,12 +8,8 @@ permissions:
 
 jobs:
   build:
-    name: macOS ${{ matrix.arch }}
-    runs-on: macos-26
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [amd64, arm64]
+    name: macOS amd64 standard (v1.20.3)
+    runs-on: macos-26-intel
     env:
       SENTRY_BACKEND: none
       IPINFO_TOKEN: ${{ secrets.IPINFO_TOKEN || vars.IPINFO_TOKEN }}
@@ -23,13 +19,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
+          ref: v1.20.3
           submodules: recursive
           fetch-depth: 1
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.arch == 'amd64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
+          targets: x86_64-apple-darwin
 
       - name: Setup Go
         uses: actions/setup-go@v6
@@ -44,9 +41,9 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.50.1'
+          flutter-version-file: '.fvmrc'
           cache: true
-          cache-key: flutter-macos-${{ matrix.arch }}-${{ hashFiles('**/pubspec.lock') }}
+          cache-key: flutter-macos-amd64-${{ hashFiles('**/pubspec.lock') }}
 
       - name: Disable Swift Package Manager
         run: flutter config --no-enable-swift-package-manager
@@ -55,12 +52,11 @@ jobs:
         run: |
           flutter pub get
           dart run build_runner build
-          dart setup.dart macos --arch ${{ matrix.arch }}
+          dart setup.dart macos --arch amd64 --standard --env stable
 
       - name: Upload DMG
         uses: actions/upload-artifact@v7
         with:
-          name: Bettbox-macos-${{ matrix.arch }}
-          path: dist/*.dmg
+          path: dist/Bettbox-1.20.3-macos-amd64-standard.dmg
           if-no-files-found: error
           archive: false
