@@ -6,7 +6,7 @@ import 'package:bett_box/models/models.dart';
 import 'package:bett_box/pages/media_unlock.dart';
 import 'package:bett_box/providers/providers.dart';
 import 'package:bett_box/state.dart';
-import 'package:bett_box/views/profiles/scripts.dart'
+import 'package:bett_box/views/profiles/script_options.dart'
     show showSaveChangesDialog;
 import 'package:bett_box/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
