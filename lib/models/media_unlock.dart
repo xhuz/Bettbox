@@ -330,6 +330,7 @@ class MediaUnlockResult {
   final String? colo;
   final String? ip;
   final bool isWarp;
+  final DateTime? checkedAt;
 
   const MediaUnlockResult({
     required this.platform,
@@ -339,6 +340,7 @@ class MediaUnlockResult {
     this.colo,
     this.ip,
     this.isWarp = false,
+    this.checkedAt,
   });
 
   MediaUnlockResult copyWith({
@@ -349,6 +351,7 @@ class MediaUnlockResult {
     String? colo,
     String? ip,
     bool? isWarp,
+    DateTime? checkedAt,
   }) {
     return MediaUnlockResult(
       platform: platform ?? this.platform,
@@ -358,6 +361,7 @@ class MediaUnlockResult {
       colo: colo ?? this.colo,
       ip: ip ?? this.ip,
       isWarp: isWarp ?? this.isWarp,
+      checkedAt: checkedAt ?? this.checkedAt,
     );
   }
 }

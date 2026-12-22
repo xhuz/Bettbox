@@ -3102,6 +3102,17 @@ class MessageLookup extends MessageLookupByLibrary {
       "Убрать задержку рукопожатия и разбора",
     ),
     "unknown": MessageLookupByLibrary.simpleMessage("Неизвестно"),
+    "unlockFilterChecked": MessageLookupByLibrary.simpleMessage("Проверено"),
+    "unlockFilterEmpty": MessageLookupByLibrary.simpleMessage(
+      "Нет подходящих узлов",
+    ),
+    "unlockFilterExpand": MessageLookupByLibrary.simpleMessage(
+      "Разверните группу для поиска",
+    ),
+    "unlockFilterMore": MessageLookupByLibrary.simpleMessage("Искать ещё"),
+    "unlockFilterOffline": MessageLookupByLibrary.simpleMessage(
+      "Запустите прокси для проверки узлов",
+    ),
     "unlockProxy": MessageLookupByLibrary.simpleMessage("Открепить"),
     "unlocked": MessageLookupByLibrary.simpleMessage("Завершено"),
     "unnamed": MessageLookupByLibrary.simpleMessage("Без имени"),

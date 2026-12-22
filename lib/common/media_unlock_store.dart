@@ -22,9 +22,20 @@ class MediaUnlockStore {
   String? _profile;
   String? get profile => _profile;
   bool _loaded = false;
+  Future<void> get ready => _loaded ? Future.value() : _queue;
+
+  // Foreground batch tools take priority over automatic discovery.
+  final activeBatches = ValueNotifier<int>(0);
+
   Timer? _timer;
   final _pending = <String, _UnlockEntries>{};
   final _deletions = <String>{};
+
+  void dispose() {
+    _timer?.cancel();
+    activeBatches.dispose();
+    results.dispose();
+  }
 
   Future<void> _enqueue(Future<void> Function() task) {
     return _queue = _queue.then((_) => task()).catchError((Object error) {
@@ -81,21 +92,19 @@ class MediaUnlockStore {
     if (id == null || id != _profile || proxyName.isEmpty) return;
     final previous = results.value[proxyName];
     final encoded = _encodeResult(result);
-    final old = previous?[result.platform];
-    if (old == null || !mapEquals(_encodeResult(old), encoded)) {
-      results.value = Map.unmodifiable({
-        ...results.value,
-        proxyName: Map<MediaPlatform, MediaUnlockResult>.unmodifiable({
-          ...?previous,
-          result.platform: result,
-        }),
-      });
-    }
+    final now = DateTime.now();
+    results.value = Map.unmodifiable({
+      ...results.value,
+      proxyName: Map<MediaPlatform, MediaUnlockResult>.unmodifiable({
+        ...?previous,
+        result.platform: result.copyWith(checkedAt: now),
+      }),
+    });
     final nodes = _pending.putIfAbsent(id, () => {});
     final platforms = nodes.putIfAbsent(proxyName, () => {});
     platforms[result.platform.name] = {
       ...encoded,
-      'checkedAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'checkedAt': now.millisecondsSinceEpoch ~/ 1000,
     };
     _timer ??= Timer(const Duration(milliseconds: 100), flush);
   }
@@ -168,6 +177,11 @@ class MediaUnlockStore {
         _ => null,
       },
       isWarp: value['isWarp'] == true,
+      checkedAt: switch (value['checkedAt']) {
+        final int seconds when seconds > 0 && seconds <= 8640000000000 =>
+          DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
+        _ => null,
+      },
     );
   }
 

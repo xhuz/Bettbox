@@ -81,6 +81,15 @@ class _MediaBatchSheetState extends ConsumerState<_MediaBatchSheet> {
 
   Future<void> _start() async {
     if (_running || _items.isEmpty) return;
+    mediaUnlockStore.activeBatches.value++;
+    try {
+      await _runBatch();
+    } finally {
+      mediaUnlockStore.activeBatches.value--;
+    }
+  }
+
+  Future<void> _runBatch() async {
     final serial = ++_serial;
     final profile = mediaUnlockStore.profile;
     setState(() {

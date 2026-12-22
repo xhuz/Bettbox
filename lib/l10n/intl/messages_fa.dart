@@ -3008,6 +3008,19 @@ class MessageLookup extends MessageLookupByLibrary {
       "حذف تاخیرهای اضافی دست‌تکانی",
     ),
     "unknown": MessageLookupByLibrary.simpleMessage("نامشخص"),
+    "unlockFilterChecked": MessageLookupByLibrary.simpleMessage("بررسی‌شده"),
+    "unlockFilterEmpty": MessageLookupByLibrary.simpleMessage(
+      "گره مطابقی پیدا نشد",
+    ),
+    "unlockFilterExpand": MessageLookupByLibrary.simpleMessage(
+      "برای جستجو یک گروه را باز کنید",
+    ),
+    "unlockFilterMore": MessageLookupByLibrary.simpleMessage(
+      "یافتن موارد بیشتر",
+    ),
+    "unlockFilterOffline": MessageLookupByLibrary.simpleMessage(
+      "برای بررسی گره‌ها پروکسی را روشن کنید",
+    ),
     "unlockProxy": MessageLookupByLibrary.simpleMessage("باز کردن قفل"),
     "unlocked": MessageLookupByLibrary.simpleMessage("تکمیل شد"),
     "unnamed": MessageLookupByLibrary.simpleMessage("بدون نام"),

@@ -2970,6 +2970,17 @@ class MessageLookup extends MessageLookupByLibrary {
       "Exclude handshake delays from testing",
     ),
     "unknown": MessageLookupByLibrary.simpleMessage("Unknown"),
+    "unlockFilterChecked": MessageLookupByLibrary.simpleMessage("Checked"),
+    "unlockFilterEmpty": MessageLookupByLibrary.simpleMessage(
+      "No matching nodes",
+    ),
+    "unlockFilterExpand": MessageLookupByLibrary.simpleMessage(
+      "Expand a group to search",
+    ),
+    "unlockFilterMore": MessageLookupByLibrary.simpleMessage("Find more"),
+    "unlockFilterOffline": MessageLookupByLibrary.simpleMessage(
+      "Start the proxy to check nodes",
+    ),
     "unlockProxy": MessageLookupByLibrary.simpleMessage("Unlock"),
     "unlocked": MessageLookupByLibrary.simpleMessage("Completed"),
     "unnamed": MessageLookupByLibrary.simpleMessage("Unnamed"),

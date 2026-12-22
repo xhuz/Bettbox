@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'card.dart';
 import 'common.dart';
+import 'unlock_filter.dart';
 
 class ProxiesListView extends StatefulWidget {
   const ProxiesListView({super.key});
@@ -41,12 +42,28 @@ class ProxiesListViewState extends State<ProxiesListView> {
           );
         }
 
-        return _ProxyGroupsList(
-          key: _groupsListKey,
-          groups: state.groups,
-          columns: state.columns,
-          cardType: state.proxyCardType,
-          currentUnfoldSet: state.currentUnfoldSet,
+        return UnlockFilter(
+          groups: [
+            for (final name in state.currentUnfoldSet)
+              ?state.groups.getGroup(name),
+          ],
+          builder: (target, matches) => _ProxyGroupsList(
+            key: _groupsListKey,
+            groups: matches == null
+                ? state.groups
+                : [
+                    for (final group in state.groups)
+                      if (group.name == target)
+                        group.copyWith(
+                          all: group.all
+                              .where((p) => matches.contains(p.name))
+                              .toList(),
+                        ),
+                  ],
+            columns: state.columns,
+            cardType: state.proxyCardType,
+            currentUnfoldSet: state.currentUnfoldSet,
+          ),
         );
       },
     );

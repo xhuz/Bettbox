@@ -7050,6 +7050,56 @@ class AppLocalizations {
     );
   }
 
+  /// `Find more`
+  String get unlockFilterMore {
+    return Intl.message(
+      'Find more',
+      name: 'unlockFilterMore',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No matching nodes`
+  String get unlockFilterEmpty {
+    return Intl.message(
+      'No matching nodes',
+      name: 'unlockFilterEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Start the proxy to check nodes`
+  String get unlockFilterOffline {
+    return Intl.message(
+      'Start the proxy to check nodes',
+      name: 'unlockFilterOffline',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Checked`
+  String get unlockFilterChecked {
+    return Intl.message(
+      'Checked',
+      name: 'unlockFilterChecked',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Expand a group to search`
+  String get unlockFilterExpand {
+    return Intl.message(
+      'Expand a group to search',
+      name: 'unlockFilterExpand',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Not tested yet`
   String get proxyUnlockNotTested {
     return Intl.message(

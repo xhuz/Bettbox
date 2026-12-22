@@ -2501,6 +2501,15 @@ class MessageLookup extends MessageLookupByLibrary {
       "ハンドシェイク等の追加レイテンシを除外",
     ),
     "unknown": MessageLookupByLibrary.simpleMessage("不明"),
+    "unlockFilterChecked": MessageLookupByLibrary.simpleMessage("確認済み"),
+    "unlockFilterEmpty": MessageLookupByLibrary.simpleMessage("該当するノードがありません"),
+    "unlockFilterExpand": MessageLookupByLibrary.simpleMessage(
+      "グループを展開して検索してください",
+    ),
+    "unlockFilterMore": MessageLookupByLibrary.simpleMessage("さらに探す"),
+    "unlockFilterOffline": MessageLookupByLibrary.simpleMessage(
+      "プロキシを起動してノードを確認してください",
+    ),
     "unlockProxy": MessageLookupByLibrary.simpleMessage("固定を解除"),
     "unlocked": MessageLookupByLibrary.simpleMessage("完了"),
     "unnamed": MessageLookupByLibrary.simpleMessage("無題"),

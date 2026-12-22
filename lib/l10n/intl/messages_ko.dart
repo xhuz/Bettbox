@@ -2487,6 +2487,13 @@ class MessageLookup extends MessageLookupByLibrary {
       "핸드셰이크 등 추가 지연 시간 제외",
     ),
     "unknown": MessageLookupByLibrary.simpleMessage("알 수 없음"),
+    "unlockFilterChecked": MessageLookupByLibrary.simpleMessage("검사 완료"),
+    "unlockFilterEmpty": MessageLookupByLibrary.simpleMessage("일치하는 노드가 없습니다"),
+    "unlockFilterExpand": MessageLookupByLibrary.simpleMessage("그룹을 펼쳐 검색하세요"),
+    "unlockFilterMore": MessageLookupByLibrary.simpleMessage("더 찾기"),
+    "unlockFilterOffline": MessageLookupByLibrary.simpleMessage(
+      "프록시를 시작해 노드를 검사하세요",
+    ),
     "unlockProxy": MessageLookupByLibrary.simpleMessage("고정 해제"),
     "unlocked": MessageLookupByLibrary.simpleMessage("완료됨"),
     "unnamed": MessageLookupByLibrary.simpleMessage("제목 없음"),

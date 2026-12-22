@@ -35,7 +35,7 @@ void main() {
     );
   });
 
-  tearDown(() => store.results.dispose());
+  tearDown(() => store.dispose());
 
   test('new profile starts empty without writing any records', () async {
     await store.load('a');
@@ -85,6 +85,10 @@ void main() {
     expect(result?.status, MediaUnlockStatus.blocked);
     expect(result?.region, 'SG');
     expect(result?.latency, 65);
+    expect(
+      result?.checkedAt?.millisecondsSinceEpoch,
+      (database['a']?['node']?['claude']?['checkedAt'] as int) * 1000,
+    );
     expect(result?.ip, '192.0.2.1');
     expect(result?.colo, 'SIN');
     expect(result?.isWarp, isTrue);

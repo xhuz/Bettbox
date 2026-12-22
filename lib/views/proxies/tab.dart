@@ -6,7 +6,6 @@ import 'package:bett_box/models/config.dart';
 import 'package:bett_box/providers/providers.dart';
 import 'package:bett_box/state.dart';
 import 'package:bett_box/widgets/widgets.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -14,6 +13,7 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 import '../../models/common.dart';
 import 'card.dart';
 import 'common.dart';
+import 'unlock_filter.dart';
 
 typedef ProxyGroupViewKeyMap =
     Map<String, GlobalObjectKey<_ProxyGroupViewState>>;
@@ -32,7 +32,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   TabController? _tabController;
   final _hasMoreButtonNotifier = ValueNotifier<bool>(false);
   final _moreMenuOpenNotifier = ValueNotifier<bool>(false);
-  ProxyGroupViewKeyMap _keyMap = {};
+  final ProxyGroupViewKeyMap _keyMap = {};
 
   @override
   void initState() {
@@ -359,24 +359,8 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
       _updateTabController(groups.length, 0);
     }
 
-    final ProxyGroupViewKeyMap keyMap = {};
-    final children = groups.map((group) {
-      final key = _keyMap.putIfAbsent(
-        group.name,
-        () => GlobalObjectKey<_ProxyGroupViewState>(group.name),
-      );
-      keyMap[group.name] = key;
-      return KeepScope(
-        keep: true,
-        child: ProxyGroupView(
-          key: key,
-          group: group,
-          columns: columns,
-          cardType: cardType,
-        ),
-      );
-    }).toList();
-    _keyMap = keyMap;
+    _keyMap.removeWhere((name, _) => groups.getGroup(name) == null);
+    final controller = _tabController!;
     return Column(
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,7 +369,32 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
             ? _buildTvTabBar(groups)
             : _buildGroupTabBar(groups),
         Expanded(
-          child: TabBarView(controller: _tabController, children: children),
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => UnlockFilter(
+              groups: [groups[controller.index]],
+              builder: (target, matches) => TabBarView(
+                controller: controller,
+                children: [
+                  for (final group in groups)
+                    KeepScope(
+                      keep: true,
+                      child: ProxyGroupView(
+                        key: _keyMap.putIfAbsent(
+                          group.name,
+                          () =>
+                              GlobalObjectKey<_ProxyGroupViewState>(group.name),
+                        ),
+                        matches: group.name == target ? matches : null,
+                        group: group,
+                        columns: columns,
+                        cardType: cardType,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -396,9 +405,11 @@ class ProxyGroupView extends ConsumerStatefulWidget {
   final Group group;
   final int columns;
   final ProxyCardType cardType;
+  final Set<String>? matches;
 
   const ProxyGroupView({
     super.key,
+    this.matches,
     required this.group,
     required this.columns,
     required this.cardType,
@@ -485,12 +496,16 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
   Widget build(BuildContext context) {
     ref.watch(themeSettingProvider.select((state) => state.textScale));
     final isMobileView = ref.watch(isMobileViewProvider);
-    final sortedProxies = ref.watch(
+    final sorted = ref.watch(
       sortedGroupProxiesProvider(ref.watch(queryProvider), widget.group.name),
     );
-    if (sortedProxies == null) {
+    if (sorted == null) {
       return const SizedBox.shrink();
     }
+    final matches = widget.matches;
+    final sortedProxies = matches == null
+        ? sorted
+        : sorted.where((p) => matches.contains(p.name)).toList();
     proxies = sortedProxies;
     testUrl = widget.group.testUrl;
     if (!identical(_cachedProxies, sortedProxies)) {
