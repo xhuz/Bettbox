@@ -423,6 +423,7 @@ const _$ActionMethodEnumMap = {
   ActionMethod.testNode: 'testNode',
   ActionMethod.getOverlayStatus: 'getOverlayStatus',
   ActionMethod.pruneOverlay: 'pruneOverlay',
+  ActionMethod.unlockStore: 'unlockStore',
   ActionMethod.getDelayHistory: 'getDelayHistory',
   ActionMethod.getDelayRanking: 'getDelayRanking',
   ActionMethod.getDelayHistoryUsage: 'getDelayHistoryUsage',

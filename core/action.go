@@ -304,6 +304,9 @@ func handleAction(action *Action, result ActionResult) {
 	case ageCryptMethod:
 		result.success(toolbox.HandleAgeCrypt(action.Data.(string)))
 		return
+	case unlockStoreMethod:
+		result.success(handleUnlockStore(action.Data.(string)))
+		return
 	case getDelayHistoryMethod:
 		result.success(handleGetDelayHistory(action.Data.(string)))
 		return

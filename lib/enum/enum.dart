@@ -325,6 +325,7 @@ enum ActionMethod {
   testNode,
   getOverlayStatus,
   pruneOverlay,
+  unlockStore,
   getDelayHistory,
   getDelayRanking,
   getDelayHistoryUsage,

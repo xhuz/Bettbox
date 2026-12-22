@@ -793,6 +793,14 @@ class ClashCore {
   Future<Map<String, Object?>> registerWarp() =>
       _toolboxJson(ActionMethod.registerWarp);
 
+  Future<Map<String, dynamic>> unlockStore(Map<String, Object> request) async {
+    final value = await clashInterface.toolboxInvoke(
+      ActionMethod.unlockStore,
+      data: jsonEncode(request),
+    );
+    return jsonDecode(value) as Map<String, dynamic>;
+  }
+
   Future<DelayHistory> getDelayHistory({
     required String name,
     required String url,

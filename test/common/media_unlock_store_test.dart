@@ -1,94 +1,85 @@
-import 'dart:io';
-
 import 'package:bett_box/common/common.dart';
 import 'package:bett_box/models/models.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+typedef _Entries = Map<String, Map<String, Map<String, Object>>>;
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  late SharedPreferences prefs;
   late MediaUnlockStore store;
-  late Directory directory;
+  late Map<String, _Entries> database;
+  late int writes;
+  late bool unavailable;
 
-  setUpAll(() async {
-    directory = await Directory.systemTemp.createTemp('bettbox_unlock_store_');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          const MethodChannel('plugins.flutter.io/path_provider'),
-          (_) async => directory.path,
-        );
-    SharedPreferences.setMockInitialValues({});
-    prefs = (await preferences.sharedPreferencesCompleter.future)!;
-  });
-
-  tearDownAll(() => directory.delete(recursive: true));
-
-  setUp(() async {
-    await prefs.clear();
-    store = MediaUnlockStore();
+  setUp(() {
+    database = {};
+    writes = 0;
+    unavailable = false;
+    store = MediaUnlockStore(
+      invoke: (request) async {
+        if (unavailable) throw StateError('offline');
+        final id = request['profile'] as String;
+        if (request['op'] == 'delete') {
+          database.remove(id);
+          return {};
+        }
+        if (request['op'] == 'write') writes++;
+        final data = database.putIfAbsent(id, () => {});
+        final entries =
+            request['entries'] as _Entries? ??
+            const <String, Map<String, Map<String, Object>>>{};
+        for (final node in entries.entries) {
+          (data[node.key] ??= {}).addAll(node.value);
+        }
+        return data;
+      },
+    );
   });
 
   tearDown(() => store.results.dispose());
 
-  test('loads regions from the previous multi-platform format', () async {
-    await prefs.setString(
-      'mediaUnlockStatus',
-      '{"node":{"claude":"SG","netflix":"","obsolete":"JP"}}',
-    );
-
-    await store.load();
-
-    final results = store.results.value['node']!;
-    expect(results.keys, [MediaPlatform.claude, MediaPlatform.netflix]);
-    expect(results[MediaPlatform.claude]?.status, MediaUnlockStatus.unlocked);
-    expect(results[MediaPlatform.claude]?.region, 'SG');
-    expect(results[MediaPlatform.netflix]?.status, MediaUnlockStatus.unlocked);
-  });
-
-  test('imports the original YouTube-only format', () async {
-    await prefs.setString('ytUnlockStatus', '{"node":"JP"}');
-
-    await store.load();
-
-    final result = store.results.value['node']?[MediaPlatform.youtube];
-    expect(result?.status, MediaUnlockStatus.unlocked);
-    expect(result?.region, 'JP');
-    expect(prefs.getString('mediaUnlockStatus'), isNotNull);
+  test('new profile starts empty without writing any records', () async {
+    await store.load('a');
+    expect(store.results.value, isEmpty);
+    expect(writes, 0);
   });
 
   test('persists detailed results and updates a node independently', () async {
-    await Future.wait([
-      store.update(
-        'node',
-        const MediaUnlockResult(
-          platform: MediaPlatform.claude,
-          status: MediaUnlockStatus.unlocked,
-        ),
+    await store.load('a');
+    store.update(
+      'a',
+      'node',
+      const MediaUnlockResult(
+        platform: MediaPlatform.claude,
+        status: MediaUnlockStatus.unlocked,
       ),
-      store.update(
-        'other',
-        const MediaUnlockResult(
-          platform: MediaPlatform.youtube,
-          status: MediaUnlockStatus.unlocked,
-        ),
+    );
+    store.update(
+      'a',
+      'other',
+      const MediaUnlockResult(
+        platform: MediaPlatform.youtube,
+        status: MediaUnlockStatus.unlocked,
       ),
-      store.update(
-        'node',
-        const MediaUnlockResult(
-          platform: MediaPlatform.claude,
-          status: MediaUnlockStatus.blocked,
-          region: 'SG',
-          latency: 65,
-          ip: '192.0.2.1',
-          colo: 'SIN',
-          isWarp: true,
-        ),
+    );
+    store.update(
+      'a',
+      'node',
+      const MediaUnlockResult(
+        platform: MediaPlatform.claude,
+        status: MediaUnlockStatus.blocked,
+        region: 'SG',
+        latency: 65,
+        ip: '192.0.2.1',
+        colo: 'SIN',
+        isWarp: true,
       ),
-    ]);
+    );
+    await store.flush();
+    expect(writes, 1);
+    expect(database['a']?['node']?['claude']?['checkedAt'], isPositive);
+    await store.load('b');
 
-    await store.load();
+    await store.load('a');
 
     final result = store.results.value['node']?[MediaPlatform.claude];
     expect(result?.status, MediaUnlockStatus.blocked);
@@ -101,5 +92,58 @@ void main() {
       store.results.value['other']?[MediaPlatform.youtube]?.status,
       MediaUnlockStatus.unlocked,
     );
+  });
+
+  const result = MediaUnlockResult(
+    platform: MediaPlatform.youtube,
+    status: MediaUnlockStatus.unlocked,
+  );
+
+  test(
+    'switch isolates late checks and deletion clears the selected profile',
+    () async {
+      await store.load('a');
+      store.update('a', 'node', result);
+      await store.load('b');
+      store.update('a', 'node', result);
+      expect(store.results.value, isEmpty);
+      store.update('b', 'node', result.copyWith(region: 'US'));
+      await store.flush();
+      await store.deleteProfile('b');
+      expect(store.results.value, isEmpty);
+      expect(database.containsKey('b'), isFalse);
+      await store.load('a');
+      expect(
+        store.results.value['node']?[MediaPlatform.youtube]?.region,
+        isNull,
+      );
+      expect(
+        store.results.value['node']?[MediaPlatform.youtube]?.status,
+        MediaUnlockStatus.unlocked,
+      );
+    },
+  );
+
+  test('retry keeps the latest check after a failed write', () async {
+    await store.load('a');
+    unavailable = true;
+    store.update('a', 'node', result);
+    await store.flush();
+    unavailable = false;
+    store.update('a', 'node', result.copyWith(region: 'SG'));
+    await store.flush();
+    expect(database['a']?['node']?['youtube']?['region'], 'SG');
+  });
+
+  test('a deferred deletion cannot be undone by a pending write', () async {
+    await store.load('a');
+    store.update('a', 'node', result);
+    await store.flush();
+    store.update('a', 'node', result.copyWith(region: 'JP'));
+    unavailable = true;
+    await store.deleteProfile('a');
+    unavailable = false;
+    await store.flush();
+    expect(database.containsKey('a'), isFalse);
   });
 }

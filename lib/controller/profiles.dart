@@ -9,6 +9,7 @@ extension AppControllerProfiles on AppController {
 
   Future<void> deleteProfile(String id) async {
     _ref.read(profilesProvider.notifier).deleteProfileById(id);
+    await mediaUnlockStore.deleteProfile(id);
     await clearEffect(id);
     _detachBundleMember(id);
     if (globalState.config.currentProfileId == id) {

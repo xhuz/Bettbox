@@ -57,7 +57,9 @@ class MediaUnlockStateNotifier {
 
   // In rule mode the destination may use a different rule and outbound for
   // each platform, so only attribute checks to a node in global mode.
-  String? _mediaOutboundNode() {
+  (String, String)? _mediaOutboundNode() {
+    final profile = mediaUnlockStore.profile;
+    if (profile == null) return null;
     if (globalState.config.patchClashConfig.mode != Mode.global) return null;
     var name = UsedProxy.GLOBAL.name;
     final visited = <String>{};
@@ -73,12 +75,12 @@ class MediaUnlockStateNotifier {
     if (name == UsedProxy.GLOBAL.name || groups.getGroup(name) != null) {
       return null;
     }
-    return name;
+    return (profile, name);
   }
 
-  void _saveMediaResult(String? node, MediaUnlockResult result) {
+  void _saveMediaResult((String, String)? node, MediaUnlockResult result) {
     if (node == null || node != _mediaOutboundNode()) return;
-    unawaited(mediaUnlockStore.update(node, result));
+    mediaUnlockStore.update(node.$1, node.$2, result);
   }
 
   void checkSingle(MediaPlatform platform) async {

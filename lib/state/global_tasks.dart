@@ -66,6 +66,7 @@ extension GlobalStateTasks on GlobalState {
       windows?.setBackgroundMemoryPriority(true);
       _scheduleBackgroundCleanup();
     }
+    unawaited(mediaUnlockStore.flush());
     render?.pause();
 
     if (!_keepBackgroundTrafficUpdates) {

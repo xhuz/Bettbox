@@ -87,6 +87,10 @@ extension AppControllerStartup on AppController {
       if (proxy != null) {
         await proxy!.stopProxy();
       }
+      await mediaUnlockStore.flush().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
       await clashCore.shutdown();
       if (clashService != null) {
         await clashService!.destroy();
@@ -205,6 +209,7 @@ extension AppControllerStartup on AppController {
       }
       try {
         await _initCore();
+        unawaited(mediaUnlockStore.load(_ref.read(currentProfileProvider)?.id));
       } catch (e) {
         commonPrint.warn('Init core failed: $e');
       }

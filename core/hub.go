@@ -92,6 +92,7 @@ func handleInitClash(paramsString string) bool {
 		constant.SetHomeDir(params.HomeDir)
 		toolbox.InitTrafficStats(params.HomeDir)
 		toolbox.InitKvStore(params.HomeDir)
+		unlockStore.init(params.HomeDir)
 		isInit = true
 		ensureLogSubscriber()
 		initPermissionGuard(params.HomeDir)
@@ -155,6 +156,7 @@ func handleShutdown() bool {
 	toolbox.FlushTrafficStats()
 	toolbox.FlushKvStore()
 	closeDelayStore()
+	unlockStore.init("")
 	stopListeners()
 	executor.Shutdown()
 	tryUnloadGeoData()

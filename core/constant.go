@@ -209,6 +209,7 @@ const (
 	startToolProxyMethod                 Method = "startToolProxy"
 	stopToolProxyMethod                  Method = "stopToolProxy"
 	ageCryptMethod                       Method = "ageCrypt"
+	unlockStoreMethod                    Method = "unlockStore"
 	getDelayHistoryMethod                Method = "getDelayHistory"
 	getDelayRankingMethod                Method = "getDelayRanking"
 	getDelayHistoryUsageMethod           Method = "getDelayHistoryUsage"

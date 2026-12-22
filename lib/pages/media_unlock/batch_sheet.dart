@@ -82,6 +82,7 @@ class _MediaBatchSheetState extends ConsumerState<_MediaBatchSheet> {
   Future<void> _start() async {
     if (_running || _items.isEmpty) return;
     final serial = ++_serial;
+    final profile = mediaUnlockStore.profile;
     setState(() {
       _running = true;
       _items = [for (final item in _items) item.reset()];
@@ -120,7 +121,7 @@ class _MediaBatchSheetState extends ConsumerState<_MediaBatchSheet> {
         }
         _checkers.remove(checker);
         if (mounted && serial == _serial) {
-          unawaited(mediaUnlockStore.update(name, result));
+          mediaUnlockStore.update(profile, name, result);
         }
         _update(
           serial,
