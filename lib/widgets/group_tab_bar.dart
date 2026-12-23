@@ -15,6 +15,7 @@ class GroupTabBar extends ConsumerStatefulWidget {
 
   final TabController controller;
   final List<String> labels;
+  final Widget? Function(String)? trailingBuilder;
   final VoidCallback? onMore;
   final ValueListenable<bool>? moreOpen;
   final bool expandable;
@@ -24,6 +25,7 @@ class GroupTabBar extends ConsumerStatefulWidget {
     super.key,
     required this.controller,
     required this.labels,
+    this.trailingBuilder,
     this.onMore,
     this.moreOpen,
     this.expandable = false,
@@ -370,6 +372,7 @@ class _GroupTabBarState extends ConsumerState<GroupTabBar> {
     Widget chip(int index, {bool keyed = true}) => _GroupTabChip(
       key: keyed ? _itemKeys[index] : null,
       label: widget.labels[index],
+      trailing: widget.trailingBuilder?.call(widget.labels[index]),
       index: index,
       selectedIndex: _selectedIndex,
       style: textStyle,
@@ -489,6 +492,7 @@ class _GroupTabBarState extends ConsumerState<GroupTabBar> {
 
 class _GroupTabChip extends StatefulWidget {
   final String label;
+  final Widget? trailing;
   final int index;
   final ValueListenable<int> selectedIndex;
   final TextStyle? style;
@@ -503,6 +507,7 @@ class _GroupTabChip extends StatefulWidget {
   const _GroupTabChip({
     super.key,
     required this.label,
+    this.trailing,
     required this.index,
     required this.selectedIndex,
     required this.style,
@@ -630,10 +635,21 @@ class _GroupTabChipState extends State<_GroupTabChip>
                 ),
                 child: Center(
                   widthFactor: 1,
-                  child: EmojiText(
-                    widget.label,
-                    maxLines: 1,
-                    style: widget.style?.copyWith(color: textColor),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: EmojiText(
+                          widget.label,
+                          maxLines: 1,
+                          style: widget.style?.copyWith(color: textColor),
+                        ),
+                      ),
+                      if (widget.trailing case final icon?) ...[
+                        const SizedBox(width: 4),
+                        icon,
+                      ],
+                    ],
                   ),
                 ),
               );

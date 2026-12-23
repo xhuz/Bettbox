@@ -12,9 +12,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 
 import '../../models/common.dart';
+import '../../pages/media_unlock.dart' show mediaPlatformIcon;
 import 'card.dart';
 import 'common.dart';
 import 'unlock_filter.dart';
+import 'unlock_selection.dart';
 
 typedef ProxyGroupViewKeyMap =
     Map<String, GlobalObjectKey<_ProxyGroupViewState>>;
@@ -320,11 +322,18 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   Widget _buildGroupTabBar(List<Group> groups) {
     final controller = _tabController;
     if (controller == null) return const SizedBox();
+    final filters = ref.watch(activeUnlockFiltersProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
       child: GroupTabBar(
         controller: controller,
         labels: [for (final group in groups) group.name],
+        trailingBuilder: (name) {
+          final platform = filters[name];
+          return platform == null
+              ? null
+              : mediaPlatformIcon(context, platform, size: 14);
+        },
         onMore: _openMoreMenu,
         moreOpen: _moreMenuOpenNotifier,
       ),

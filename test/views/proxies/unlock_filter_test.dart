@@ -8,6 +8,9 @@ import 'package:bett_box/views/proxies/card.dart';
 import 'package:bett_box/views/proxies/tab.dart';
 import 'package:bett_box/views/proxies/list.dart';
 import 'package:bett_box/views/proxies/unlock_filter.dart';
+import 'package:bett_box/views/proxies/unlock_selection.dart';
+import 'package:bett_box/widgets/group_tab_bar.dart';
+import 'package:bett_box/widgets/text.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,10 +90,14 @@ void main() {
         });
         await tester.pumpWidget(
           ProviderScope(
-            overrides: [unlockStoreProvider.overrideWithValue(store)],
+            overrides: [
+              unlockStoreProvider.overrideWithValue(store),
+              unlockPreferencesProvider.overrideWith((_) async => null),
+            ],
             child: MaterialApp(
               localizationsDelegates: const [AppLocalizations.delegate],
               home: Scaffold(
+                appBar: AppBar(actions: [UnlockFilterButton(tab: tab)]),
                 body: Center(
                   child: SizedBox(
                     width: 440,
@@ -111,10 +118,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(ProxyCard), findsNWidgets(8));
+        await tester.tap(find.byType(UnlockFilterButton));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('ChatGPT'));
         await tester.pumpAndSettle();
         expect(find.byType(ProxyCard), findsNWidgets(5));
         expect(find.text(appLocalizations.unlockFilterMore), findsOneWidget);
+        await tester.tap(find.byType(UnlockFilterButton));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(appLocalizations.categoryAll));
         await tester.pumpAndSettle();
         expect(
@@ -123,7 +134,45 @@ void main() {
               .map((c) => c.proxy.name),
           nodes,
         );
-        if (!tab) {
+        if (tab) {
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(ProxiesTabView)),
+          );
+          container.read(groupsProvider.notifier).value = [
+            group,
+            const Group(
+              name: 'Google',
+              type: GroupType.Selector,
+              all: [Proxy(name: 'Manual', type: 'Selector')],
+            ),
+          ];
+          await tester.pumpAndSettle();
+          final controller = tester
+              .widget<GroupTabBar>(find.byType(GroupTabBar))
+              .controller;
+          controller.animateTo(1);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byType(UnlockFilterButton));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('ChatGPT'));
+          await tester.pumpAndSettle();
+          expect(find.text('5/8'), findsOneWidget);
+          await tester.longPress(find.byType(ProxyCard));
+          await tester.pumpAndSettle();
+          final labels = tester
+              .widgetList<EmojiText>(find.byType(EmojiText))
+              .map((w) => w.text);
+          expect(labels, contains(nodes[4]));
+          expect(labels, isNot(contains(nodes[6])));
+          Navigator.of(tester.element(find.byType(ProxiesTabView))).pop();
+          await tester.pumpAndSettle();
+          controller.animateTo(0);
+          await tester.pumpAndSettle();
+          expect(find.byType(ProxyCard), findsNWidgets(8));
+          controller.animateTo(1);
+          await tester.pumpAndSettle();
+          expect(find.text('5/8'), findsOneWidget);
+        } else {
           final container = ProviderScope.containerOf(
             tester.element(find.byType(ProxiesListView)),
           );
@@ -133,12 +182,25 @@ void main() {
           ];
           globalState.appController.updateCurrentUnfoldSet({'Manual', 'Japan'});
           await tester.pumpAndSettle();
+          await tester.tap(find.byType(UnlockFilterButton));
+          await tester.pumpAndSettle();
           await tester.tap(find.text('ChatGPT'));
           await tester.pumpAndSettle();
           expect(find.byType(ProxyCard), findsNWidgets(2));
           await tester.tap(find.byType(DropdownButton<String>));
           await tester.pumpAndSettle();
           await tester.tap(find.text('Manual').last);
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widgetList<ProxyCard>(find.byType(ProxyCard))
+                .where((card) => card.groupName == 'Manual')
+                .map((card) => card.proxy.name),
+            nodes,
+          );
+          await tester.tap(find.byType(UnlockFilterButton));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('ChatGPT'));
           await tester.pumpAndSettle();
           expect(find.byType(ProxyCard), findsNWidgets(5));
         }

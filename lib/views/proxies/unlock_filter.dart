@@ -10,56 +10,105 @@ import 'package:bett_box/widgets/keep_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class UnlockFilterBar extends StatelessWidget {
-  const UnlockFilterBar({
-    super.key,
-    required this.platforms,
-    required this.selected,
-    required this.onSelect,
-  });
+import 'unlock_groups.dart';
+import 'unlock_selection.dart';
 
-  final List<MediaPlatform> platforms;
-  final MediaPlatform? selected;
-  final ValueChanged<MediaPlatform?> onSelect;
+class _ListTarget extends Notifier<String?> {
+  @override
+  String? build() {
+    ref.watch(currentProfileIdProvider);
+    ref.watch(unfoldSetProvider);
+    return null;
+  }
+
+  void focus(String name) => state = name;
+}
+
+final _listTarget = NotifierProvider<_ListTarget, String?>(_ListTarget.new);
+
+class UnlockFilterButton extends ConsumerWidget {
+  const UnlockFilterButton({super.key, required this.tab});
+  final bool tab;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colorScheme;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
-        spacing: 8,
-        children: [
-          for (final platform in <MediaPlatform?>[null, ...platforms])
-            ChoiceChip(
-              showCheckmark: false,
-              selected: selected == platform,
-              onSelected: (value) => onSelect(value ? platform : null),
-              avatar: platform == null
-                  ? const Icon(Icons.tune_rounded, size: 16)
-                  : mediaPlatformIcon(context, platform, size: 16),
-              label: Text(
-                platform?.defaultName ?? appLocalizations.categoryAll,
-              ),
-              labelStyle: context.textTheme.labelMedium?.copyWith(
-                color: selected == platform
-                    ? colors.onSecondaryContainer
-                    : colors.onSurfaceVariant,
-              ),
-              shape: const StadiumBorder(),
-              side: BorderSide(
-                color: selected == platform
-                    ? Colors.transparent
-                    : colors.outlineVariant,
-              ),
-              selectedColor: colors.secondaryContainer,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final platforms = ref.watch(unlockPlatformsProvider);
+    final profile = ref.watch(currentProfileIdProvider);
+    if (platforms.isEmpty ||
+        profile == null ||
+        ref.watch(unlockPreferencesProvider).isLoading) {
+      return const SizedBox.shrink();
+    }
+    final String? group;
+    if (tab) {
+      final state = ref.watch(proxiesTabControllerStateProvider);
+      group = state.a.contains(state.b) ? state.b : state.a.firstOrNull;
+    } else {
+      final state = ref.watch(proxiesListStateProvider);
+      final names = state.currentUnfoldSet.where(
+        (n) => state.groups.getGroup(n) != null,
+      );
+      final target = ref.watch(_listTarget);
+      group = names.contains(target) ? target : names.lastOrNull;
+    }
+    if (group == null) return const SizedBox.shrink();
+    final current = ref.watch(activeUnlockFiltersProvider)[group];
+    final options = <MediaPlatform?>[null, ...platforms];
+    return PopupMenuButton<int>(
+      tooltip: '${appLocalizations.proxyUnlockTags} · $group',
+      icon: current == null
+          ? const Icon(Icons.filter_list_rounded)
+          : mediaPlatformIcon(context, current, size: 22),
+      onSelected: (i) {
+        if (ref.read(currentProfileIdProvider) == profile) {
+          ref
+              .read(unlockSelectionsProvider.notifier)
+              .select(group!, options[i]);
+        }
+      },
+      itemBuilder: (context) => [
+        for (final (i, platform) in options.indexed)
+          PopupMenuItem<int>(
+            value: i,
+            child: Row(
+              children: [
+                if (platform == null)
+                  const Icon(Icons.filter_list_rounded, size: 18)
+                else
+                  mediaPlatformIcon(context, platform, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    platform?.defaultName ?? appLocalizations.categoryAll,
+                  ),
+                ),
+                if (current == platform) const Icon(Icons.check, size: 18),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
+}
+
+class UnlockScope extends InheritedWidget {
+  const UnlockScope({
+    super.key,
+    required this.group,
+    required this.matches,
+    required super.child,
+  });
+  final String group;
+  final UnlockMatches matches;
+
+  static UnlockMatches? of(BuildContext context, String group) {
+    final scope = context.dependOnInheritedWidgetOfExactType<UnlockScope>();
+    return scope?.group == group ? scope?.matches : null;
+  }
+
+  @override
+  bool updateShouldNotify(UnlockScope oldWidget) =>
+      group != oldWidget.group || matches != oldWidget.matches;
 }
 
 class _Progress extends StatelessWidget {
@@ -138,8 +187,14 @@ final unlockStoreProvider = Provider<MediaUnlockStore>(
 
 /// Groups are ordered by opening time. Tabs supply only the active group.
 class UnlockFilter extends ConsumerStatefulWidget {
-  const UnlockFilter({super.key, required this.groups, required this.builder});
+  const UnlockFilter({
+    super.key,
+    required this.groups,
+    required this.builder,
+    this.list = false,
+  });
 
+  final bool list;
   final List<Group> groups;
   final Widget Function(String? group, Set<String>? matches) builder;
 
@@ -150,14 +205,12 @@ class UnlockFilter extends ConsumerStatefulWidget {
 class _UnlockFilterState extends ConsumerState<UnlockFilter> {
   late final MediaUnlockStore _store;
   MediaPlatform? _platform;
-  String? _target;
+  Group? _group;
+  late UnlockGroups _index;
   MediaUnlockSearch? _search;
   Timer? _start;
   String? _profile;
   bool _online = false;
-
-  Group? get _group =>
-      widget.groups.getGroup(_target ?? '') ?? widget.groups.lastOrNull;
 
   @override
   void initState() {
@@ -176,9 +229,7 @@ class _UnlockFilterState extends ConsumerState<UnlockFilter> {
 
   void _onStoreChanged() {
     if (_platform != null && (_store.profile != _profile || _search == null)) {
-      setState(() {
-        if (_store.profile != _profile) _platform = null;
-      });
+      setState(_reset);
     }
   }
 
@@ -210,30 +261,10 @@ class _UnlockFilterState extends ConsumerState<UnlockFilter> {
       defaultTestUrl: settings.testUrl,
       overrideTestUrl: settings.overrideTestUrl,
     );
-    final delays = <String, int?>{};
-    for (final proxy in group.all) {
-      final name = proxy.name;
-      if (name.isEmpty ||
-          groups.getGroup(name) != null ||
-          const {
-            'DIRECT',
-            'REJECT',
-            'REJECT-DROP',
-            'PASS',
-          }.contains(name.toUpperCase()) ||
-          const {
-            'REJECT',
-            'REJECTDROP',
-            'DIRECT',
-            'PASS',
-            'DNS',
-            'COMPATIBLE',
-            'REMATCH',
-          }.contains(proxy.type.toUpperCase())) {
-        continue;
-      }
-      delays.putIfAbsent(name, () => lookup(name, group.testUrl));
-    }
+    _index = UnlockGroups(group, groups);
+    final delays = {
+      for (final name in _index.nodes) name: lookup(name, group.testUrl),
+    };
     final search = MediaUnlockSearch(
       profile: profile,
       platform: platform,
@@ -246,18 +277,6 @@ class _UnlockFilterState extends ConsumerState<UnlockFilter> {
       }
     });
     return search;
-  }
-
-  @override
-  void didUpdateWidget(UnlockFilter oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final previous =
-        oldWidget.groups.getGroup(_target ?? '') ?? oldWidget.groups.lastOrNull;
-    if (widget.groups.lastOrNull?.name != oldWidget.groups.lastOrNull?.name ||
-        widget.groups.getGroup(_target ?? '') == null) {
-      _target = null;
-    }
-    if (previous != _group) _reset();
   }
 
   Widget _groupSelector(Group group) {
@@ -278,10 +297,7 @@ class _UnlockFilterState extends ConsumerState<UnlockFilter> {
           ],
           onChanged: (name) {
             if (name == null || name == group.name) return;
-            setState(() {
-              _reset();
-              _target = name;
-            });
+            ref.read(_listTarget.notifier).focus(name);
           },
         ),
       ),
@@ -290,27 +306,28 @@ class _UnlockFilterState extends ConsumerState<UnlockFilter> {
 
   @override
   Widget build(BuildContext context) {
-    final platforms = ref.watch(
-      appSettingProvider.select(
-        (s) => s.showProxyUnlockTags
-            ? s.proxyUnlockPlatforms
-            : const <MediaPlatform>[],
-      ),
-    );
+    final target = widget.list ? ref.watch(_listTarget) : null;
+    final group =
+        widget.groups.getGroup(target ?? '') ?? widget.groups.lastOrNull;
+    final filters = ref.watch(activeUnlockFiltersProvider);
+    final platform = filters[group?.name];
+    // A nested group's members can change without changing the root selector.
+    if (platform != null) {
+      ref.listen(groupsProvider, (_, _) => setState(_reset));
+    }
     final profile = ref.watch(currentProfileIdProvider);
     final active =
         PageActivityScope.isActiveOf(context) &&
         (ModalRoute.isCurrentOf(context) ?? true);
     final online = ref.watch(runTimeProvider.select((v) => v != null));
-    if (profile != _profile || !platforms.contains(_platform)) {
-      _platform = null;
-      _target = null;
-    }
-    if (_platform == null ||
-        _search?.platform != _platform ||
+    if (profile != _profile ||
+        platform != _platform ||
+        group != _group ||
         _online != online) {
       _reset();
     }
+    _platform = platform;
+    _group = group;
     if (!active) {
       _start?.cancel();
       final paused = _search;
@@ -322,11 +339,9 @@ class _UnlockFilterState extends ConsumerState<UnlockFilter> {
     }
     _online = online;
     _profile = profile;
-    if (platforms.isEmpty || profile == null) return widget.builder(null, null);
-    final platform = _platform;
-    final group = _group;
     if (platform != null &&
         group != null &&
+        profile != null &&
         active &&
         profile == _store.profile) {
       _search ??= _create(profile, platform, group);
@@ -335,38 +350,32 @@ class _UnlockFilterState extends ConsumerState<UnlockFilter> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: UnlockFilterBar(
-            platforms: platforms,
-            selected: platform,
-            onSelect: (p) => setState(() => _platform = p),
-          ),
-        ),
-        if (platform != null && group != null && widget.groups.length > 1)
+        if (group != null &&
+            widget.groups.length > 1 &&
+            widget.groups.any((g) => filters.containsKey(g.name)))
           _groupSelector(group),
         if (platform != null && search == null && active)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Text(
-              group == null
-                  ? appLocalizations.unlockFilterExpand
-                  : appLocalizations.unlockFilterOffline,
-              style: context.textTheme.bodySmall,
-            ),
-          ),
+          const LinearProgressIndicator(minHeight: 2),
         if (search != null)
           ListenableBuilder(
             listenable: search,
-            builder: (context, _) => _Progress(search, online),
+            builder: (context, _) => search.finished && search.hits.isNotEmpty
+                ? const SizedBox.shrink()
+                : _Progress(search, online),
           ),
         Expanded(
           child: search == null
               ? widget.builder(null, null)
               : ValueListenableBuilder<Set<String>>(
                   valueListenable: search.matchingNodes,
-                  builder: (context, matches, _) =>
-                      widget.builder(group?.name, matches),
+                  builder: (context, hits, _) {
+                    final matches = _index.match(hits);
+                    return UnlockScope(
+                      group: group!.name,
+                      matches: matches,
+                      child: widget.builder(group.name, matches.names),
+                    );
+                  },
                 ),
         ),
       ],

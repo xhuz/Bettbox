@@ -8,6 +8,7 @@ import 'package:bett_box/views/proxies/common.dart';
 import 'package:bett_box/views/proxies/list.dart';
 import 'package:bett_box/views/proxies/tab.dart';
 import 'package:bett_box/views/proxies/unlock_tags.dart';
+import 'package:bett_box/views/proxies/unlock_filter.dart';
 import 'package:bett_box/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -294,6 +295,8 @@ class ProxyCard extends StatelessWidget {
   }
 
   void _openActions(BuildContext context, WidgetRef ref, {Offset? position}) {
+    final group = ref.read(groupsProvider).getGroup(proxy.name);
+    final matches = UnlockScope.of(context, groupName);
     showProxyActions(
       context,
       groupName: groupName,
@@ -304,7 +307,9 @@ class ProxyCard extends StatelessWidget {
           groupType.isComputedSelected &&
           ref.read(getProxyNameProvider(groupName)) == proxy.name,
       coreRunning: ref.read(runTimeProvider) != null,
-      proxyGroup: ref.read(groupsProvider).getGroup(proxy.name),
+      proxyGroup: group != null && matches != null
+          ? matches.filter(group)
+          : group,
       proxyGroupSelected: ref.read(selectedMapProvider)[proxy.name] ?? '',
       onLocateGroup: _groupLocatorOf(context),
       position: position,
@@ -313,6 +318,8 @@ class ProxyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final matches = UnlockScope.of(context, groupName);
+    final count = matches?.counts[proxy.name];
     final delayText = ProxyDelayText(proxy: proxy, testUrl: testUrl);
     final nameTextWidget = _buildProxyNameText(context);
     final footerWidget = _buildFooter(context, delayText);
@@ -356,7 +363,20 @@ class ProxyCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    proxyNameWidget,
+                    if (count == null)
+                      proxyNameWidget
+                    else
+                      Row(
+                        children: [
+                          Expanded(child: proxyNameWidget),
+                          Text(
+                            '$count/${matches!.totals[proxy.name]}',
+                            style: context.textTheme.labelSmall?.copyWith(
+                              color: context.colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
                     Expanded(child: _buildSecondaryRow(hasActions)),
                     footerWidget,
                   ],

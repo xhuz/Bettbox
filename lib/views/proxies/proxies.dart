@@ -18,6 +18,8 @@ import 'advanced_settings.dart';
 import 'delay_stability.dart';
 import 'setting.dart';
 import 'tab.dart';
+import 'unlock_filter.dart';
+import 'unlock_selection.dart';
 
 class ProxiesView extends ConsumerStatefulWidget {
   const ProxiesView({super.key});
@@ -63,6 +65,8 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
           tooltip: appLocalizations.locate,
           icon: const AppIcon(Icons.adjust, weight: 1),
         ),
+      if (ref.watch(unlockPlatformsProvider).isNotEmpty)
+        UnlockFilterButton(tab: _isTab),
       if (hasCustom)
         IconButton(
           onPressed: _handleCustomOptions,

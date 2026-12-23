@@ -43,6 +43,7 @@ class ProxiesListViewState extends State<ProxiesListView> {
         }
 
         return UnlockFilter(
+          list: true,
           groups: [
             for (final name in state.currentUnfoldSet)
               ?state.groups.getGroup(name),
