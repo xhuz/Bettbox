@@ -24,16 +24,12 @@ class MediaUnlockStore {
   bool _loaded = false;
   Future<void> get ready => _loaded ? Future.value() : _queue;
 
-  // Foreground batch tools take priority over automatic discovery.
-  final activeBatches = ValueNotifier<int>(0);
-
   Timer? _timer;
   final _pending = <String, _UnlockEntries>{};
   final _deletions = <String>{};
 
   void dispose() {
     _timer?.cancel();
-    activeBatches.dispose();
     results.dispose();
   }
 

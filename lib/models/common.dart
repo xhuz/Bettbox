@@ -1188,6 +1188,7 @@ enum PopupMenuItemType { primary, danger }
 
 class PopupMenuItemData {
   const PopupMenuItemData({
+    this.leading,
     this.icon,
     required this.label,
     this.onPressed,
@@ -1200,6 +1201,7 @@ class PopupMenuItemData {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+  final Widget? leading;
   final Widget? trailing;
   final List<PopupMenuItemData>? children;
   final bool? checked;

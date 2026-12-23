@@ -1,12 +1,9 @@
-import 'dart:async';
-
 import 'package:bett_box/common/common.dart';
-import 'package:bett_box/common/media_unlock_search.dart';
 import 'package:bett_box/models/models.dart';
 import 'package:bett_box/pages/media_unlock.dart';
 import 'package:bett_box/providers/providers.dart';
-import 'package:bett_box/state.dart';
-import 'package:bett_box/widgets/keep_scope.dart';
+import 'package:bett_box/widgets/widgets.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,64 +55,39 @@ class UnlockFilterButton extends ConsumerWidget {
     if (group == null) return const SizedBox.shrink();
     final name = group.name;
     final current = ref.watch(activeUnlockFiltersProvider)[name];
-    final session = current == null
-        ? null
-        : ref.watch(_sessionProvider((profile, group, current)));
-    final icon = current == null
-        ? const Icon(Icons.filter_list_rounded)
-        : mediaPlatformIcon(context, current, size: 22);
-    return MenuAnchor(
-      key: ValueKey((profile, name)),
-      consumeOutsideTap: true,
-      builder: (context, controller, _) => IconButton(
+    return CommonPopupBox(
+      targetBuilder: (open) => IconButton(
         tooltip: '${appLocalizations.proxyUnlockTags} · $name',
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-        icon: SizedBox.square(
-          dimension: 28,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              icon,
-              if (session != null)
-                Positioned.fill(
-                  child: ListenableBuilder(
-                    listenable: session.search,
-                    builder: (context, _) => session.search.running
-                        ? CircularProgressIndicator(
-                            strokeWidth: 1.8,
-                            color: context.colorScheme.primary,
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        onPressed: () => open(offset: const Offset(0, 20)),
+        icon: current == null
+            ? const Icon(Icons.filter_list_rounded)
+            : mediaPlatformIcon(context, current, size: 22),
       ),
-      menuChildren: [
-        for (final platform in <MediaPlatform?>[null, ...platforms])
-          MenuItemButton(
-            leadingIcon: platform == null
-                ? const Icon(Icons.filter_list_rounded, size: 18)
-                : mediaPlatformIcon(context, platform, size: 18),
-            trailingIcon: current == platform
-                ? const Icon(Icons.check, size: 18)
-                : null,
-            onPressed: () {
-              if (ref.read(currentProfileIdProvider) == profile) {
+      popup: CommonPopupMenu(
+        scrollable: true,
+        items: [
+          for (final platform in <MediaPlatform?>[null, ...platforms])
+            PopupMenuItemData(
+              label: platform?.defaultName ?? appLocalizations.categoryAll,
+              icon: platform == null ? Icons.filter_list_rounded : null,
+              leading: platform == null
+                  ? null
+                  : mediaPlatformIcon(context, platform, size: 20),
+              trailing: current == platform
+                  ? const AppIcon(Icons.check, size: 18)
+                  : null,
+              onPressed: () {
+                if (!context.mounted ||
+                    ref.read(currentProfileIdProvider) != profile) {
+                  return;
+                }
                 ref
                     .read(unlockSelectionsProvider.notifier)
                     .select(name, platform);
-              }
-            },
-            child: Text(platform?.defaultName ?? appLocalizations.categoryAll),
-          ),
-        if (session != null) ...[
-          const Divider(height: 1),
-          _DetectionStatus(session),
+              },
+            ),
         ],
-      ],
+      ),
     );
   }
 }
@@ -140,172 +112,78 @@ class UnlockScope extends InheritedWidget {
       group != oldWidget.group || matches != oldWidget.matches;
 }
 
-class _DetectionStatus extends StatelessWidget {
-  const _DetectionStatus(this.session, {this.empty = false});
-  final _Session session;
-  final bool empty;
-
-  @override
-  Widget build(BuildContext context) {
-    final search = session.search;
-    return ListenableBuilder(
-      listenable: search,
-      builder: (context, _) {
-        final l = appLocalizations;
-        final offline = !session.online && !search.finished;
-        final failed = !offline && search.unavailable && !search.finished;
-        final running = search.running;
-        final total = search.candidates.length;
-        final style = context.textTheme.bodySmall?.copyWith(
-          color: context.colorScheme.onSurfaceVariant,
-        );
-        if (empty && running) {
-          return const SizedBox.square(
-            dimension: 22,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          );
-        }
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 6,
-            children: [
-              if (!empty)
-                Text(
-                  l.mediaBatchSummary(
-                    search.completed,
-                    total,
-                    search.hits.length,
-                  ),
-                  style: style,
-                ),
-              if (offline)
-                Text(l.unlockFilterOffline, style: style)
-              else if (failed)
-                Text(l.testFailed, style: style)
-              else if (empty)
-                Text(l.unlockFilterEmpty, style: style),
-              if (running)
-                LinearProgressIndicator(
-                  minHeight: 2,
-                  value: search.completed == 0
-                      ? null
-                      : search.completed / total,
-                ),
-              if (!search.finished && !offline && (!empty || failed))
-                TextButton.icon(
-                  onPressed: running ? search.stop : session.more,
-                  icon: Icon(
-                    running
-                        ? Icons.stop_rounded
-                        : failed
-                        ? Icons.refresh
-                        : Icons.play_arrow_rounded,
-                    size: 18,
-                  ),
-                  label: Text(
-                    running
-                        ? l.stop
-                        : failed
-                        ? l.retry
-                        : l.unlockFilterMore,
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
 final unlockStoreProvider = Provider<MediaUnlockStore>(
   (ref) => mediaUnlockStore,
 );
 
-final unlockSearchFactoryProvider = Provider(
-  (ref) =>
-      (
-        String profile,
-        MediaPlatform platform,
-        Map<String, int?> delays,
-        MediaUnlockStore store,
-      ) => MediaUnlockSearch(
-        profile: profile,
-        platform: platform,
-        delays: delays,
-        store: store,
-      ),
+final _indexProvider = Provider.autoDispose.family<UnlockGroups, Group>(
+  (ref, group) => UnlockGroups(group, ref.watch(groupsProvider)),
 );
 
-class _Session {
-  _Session(this.index, this.search, this.online);
-  final UnlockGroups index;
-  final MediaUnlockSearch search;
-  final bool online;
-  Timer? timer;
-
-  void schedule() {
-    if (!online || search.finished) return;
-    timer ??= Timer(const Duration(milliseconds: 300), () {
-      if (!globalState.backgroundMode.value) {
-        unawaited(search.start());
+// Keep the group index across batch updates. Only a change in matching leaves
+// needs to rebuild the filtered cards.
+final _matchesProvider = Provider.autoDispose
+    .family<ValueNotifier<UnlockMatches>, (String, Group, MediaPlatform)>((
+      ref,
+      key,
+    ) {
+      final (profile, group, platform) = key;
+      final index = ref.watch(_indexProvider(group));
+      final store = ref.watch(unlockStoreProvider);
+      final matches = ValueNotifier(index.match(const {}));
+      Set<String> previous = const {};
+      void refresh() {
+        final results = store.results.value;
+        final hits = <String>{
+          if (store.profile == profile)
+            for (final node in index.nodes)
+              if (results[node]?[platform]?.status ==
+                  MediaUnlockStatus.unlocked)
+                node,
+        };
+        if (setEquals(previous, hits)) return;
+        previous = hits;
+        matches.value = index.match(hits);
       }
+
+      refresh();
+      store.results.addListener(refresh);
+      ref.onDispose(() {
+        store.results.removeListener(refresh);
+        matches.dispose();
+      });
+      return matches;
     });
-  }
 
-  void more() {
-    timer?.cancel();
-    unawaited(search.start(more: true));
-  }
+class _EmptyMatches extends StatelessWidget {
+  const _EmptyMatches();
 
-  void pause() {
-    timer?.cancel();
-    search.stop();
-  }
-
-  void dispose() {
-    timer?.cancel();
-    search.dispose();
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            appLocalizations.unlockFilterEmpty,
+            style: context.textTheme.bodyMedium?.toLight,
+          ),
+          TextButton.icon(
+            onPressed: () => showExtend(
+              context,
+              builder: (_, type) => MediaUnlockPage(type: type),
+            ),
+            icon: const AppIcon(Icons.wifi_tethering_rounded),
+            label: Text(appLocalizations.mediaUnlock),
+          ),
+        ],
+      ),
+    );
   }
 }
 
-// The toolbar observes the same search as the content. Only the visible
-// content schedules automatic checks, independently of the menu lifetime.
-final _sessionProvider = Provider.autoDispose
-    .family<_Session?, (String, Group, MediaPlatform)>((ref, key) {
-      final (profile, group, platform) = key;
-      final store = ref.watch(unlockStoreProvider);
-      final ready = store.profile == profile;
-      void profileChanged() {
-        if ((store.profile == profile) != ready) ref.invalidateSelf();
-      }
-
-      store.results.addListener(profileChanged);
-      ref.onDispose(() => store.results.removeListener(profileChanged));
-      if (!ready) return null;
-      final online = ref.watch(runTimeProvider.select((v) => v != null));
-      final groups = ref.watch(groupsProvider);
-      final settings = ref.read(appSettingProvider);
-      final lookup = createDelayLookup(
-        groups: groups,
-        selectedMap: ref.read(selectedMapProvider),
-        delayMap: ref.read(delayDataSourceProvider),
-        defaultTestUrl: settings.testUrl,
-        overrideTestUrl: settings.overrideTestUrl,
-      );
-      final index = UnlockGroups(group, groups);
-      final search = ref.watch(unlockSearchFactoryProvider)(profile, platform, {
-        for (final name in index.nodes) name: lookup(name, group.testUrl),
-      }, store);
-      final session = _Session(index, search, online);
-      ref.onDispose(session.dispose);
-      return session;
-    });
-
 /// Groups are ordered by opening time. Tabs supply only the active group.
-class UnlockFilter extends ConsumerStatefulWidget {
+class UnlockFilter extends ConsumerWidget {
   const UnlockFilter({
     super.key,
     required this.groups,
@@ -317,31 +195,7 @@ class UnlockFilter extends ConsumerStatefulWidget {
   final List<Group> groups;
   final Widget Function(String? group, Set<String>? matches) builder;
 
-  @override
-  ConsumerState<UnlockFilter> createState() => _UnlockFilterState();
-}
-
-class _UnlockFilterState extends ConsumerState<UnlockFilter> {
-  _Session? _session;
-
-  @override
-  void initState() {
-    super.initState();
-    globalState.backgroundMode.addListener(_activityChanged);
-  }
-
-  void _activityChanged() {
-    if (globalState.backgroundMode.value) _session?.pause();
-  }
-
-  @override
-  void dispose() {
-    globalState.backgroundMode.removeListener(_activityChanged);
-    _session?.timer?.cancel();
-    super.dispose();
-  }
-
-  Widget _groupSelector(Group group) {
+  Widget _groupSelector(BuildContext context, WidgetRef ref, Group group) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: DropdownButtonHideUnderline(
@@ -351,7 +205,7 @@ class _UnlockFilterState extends ConsumerState<UnlockFilter> {
           value: group.name,
           style: context.textTheme.labelLarge,
           items: [
-            for (final item in widget.groups)
+            for (final item in groups)
               DropdownMenuItem(
                 value: item.name,
                 child: Text(item.name, overflow: TextOverflow.ellipsis),
@@ -367,60 +221,36 @@ class _UnlockFilterState extends ConsumerState<UnlockFilter> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final target = widget.list ? ref.watch(_listTarget) : null;
-    final group =
-        widget.groups.getGroup(target ?? '') ?? widget.groups.lastOrNull;
-    final filters = ref.watch(activeUnlockFiltersProvider);
-    final platform = filters[group?.name];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final target = list ? ref.watch(_listTarget) : null;
+    final group = groups.getGroup(target ?? '') ?? groups.lastOrNull;
+    final platform = ref.watch(activeUnlockFiltersProvider)[group?.name];
     final profile = ref.watch(currentProfileIdProvider);
-    final active =
-        PageActivityScope.isActiveOf(context) &&
-        (ModalRoute.isCurrentOf(context) ?? true);
-    final session = platform == null || group == null || profile == null
-        ? null
-        : ref.watch(_sessionProvider((profile, group, platform)));
-    if (_session != session) {
-      _session?.timer?.cancel();
-      _session = session;
-    }
-    if (active) {
-      session?.schedule();
-    } else if (session != null) {
-      session.timer?.cancel();
-      scheduleMicrotask(() {
-        if (mounted && identical(_session, session)) session.pause();
-      });
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (group != null &&
-            widget.groups.length > 1 &&
+            groups.length > 1 &&
             ref.watch(unlockPlatformsProvider).isNotEmpty)
-          _groupSelector(group),
+          _groupSelector(context, ref, group),
         Expanded(
-          child: session == null
-              ? widget.builder(null, null)
-              : ValueListenableBuilder<Set<String>>(
-                  valueListenable: session.search.matchingNodes,
-                  builder: (context, hits, _) {
-                    final matches = session.index.match(hits);
-                    return UnlockScope(
-                      group: group!.name,
-                      matches: matches,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          widget.builder(group.name, matches.names),
-                          if (hits.isEmpty)
-                            Center(
-                              child: _DetectionStatus(session, empty: true),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
+          child: platform == null || group == null || profile == null
+              ? builder(null, null)
+              : ValueListenableBuilder<UnlockMatches>(
+                  valueListenable: ref.watch(
+                    _matchesProvider((profile, group, platform)),
+                  ),
+                  builder: (context, matches, _) => UnlockScope(
+                    group: group.name,
+                    matches: matches,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        builder(group.name, matches.names),
+                        if (matches.names.isEmpty) const _EmptyMatches(),
+                      ],
+                    ),
+                  ),
                 ),
         ),
       ],

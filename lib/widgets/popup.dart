@@ -797,12 +797,13 @@ class CommonPopupMenu extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.max,
                 children: [
-                  if (item.icon != null) ...[
-                    Icon(
-                      context.resolveIcon(item.icon!),
-                      size: fontSize + 5,
-                      color: iconColor,
-                    ),
+                  if (item.leading != null || item.icon != null) ...[
+                    item.leading ??
+                        Icon(
+                          context.resolveIcon(item.icon!),
+                          size: fontSize + 5,
+                          color: iconColor,
+                        ),
                     const SizedBox(width: 14),
                   ],
                   if (submenu)

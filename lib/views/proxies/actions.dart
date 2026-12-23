@@ -392,30 +392,34 @@ class _ProxyMenuHeader extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(16, 12, onTap == null ? 22 : 12, 10),
       child: Row(
         children: [
-          Flexible(
-            child: EmojiText(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: colorScheme.onSurface,
-              ),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: EmojiText(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (type != null)
+                  Text(
+                    ' - $type',
+                    style: style?.copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+              ],
             ),
           ),
-          if (type != null)
-            Text(
-              ' - $type',
-              style: style?.copyWith(color: colorScheme.onSurfaceVariant),
-            ),
-          if (onTap != null) ...[
-            const Spacer(),
+          if (onTap != null)
             AppIcon(
               Icons.chevron_right_rounded,
               size: 22,
               color: colorScheme.onSurfaceVariant,
             ),
-          ],
         ],
       ),
     );
