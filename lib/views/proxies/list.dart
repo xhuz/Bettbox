@@ -152,6 +152,12 @@ class _ProxyGroupsListState extends ConsumerState<_ProxyGroupsList>
     final added = _groupsWithRows(widget)
         .difference(_groupsWithRows(oldWidget));
     if (added.length != 1 || !TickerMode.valuesOf(context).enabled) return;
+    // The first match in an open group is a result, not an expansion.
+    if (oldWidget.currentUnfoldSet.contains(added.first) &&
+        context.getInheritedWidgetOfExactType<UnlockScope>()?.group ==
+            added.first) {
+      return;
+    }
     _expandingGroup = added.first;
     _expandController.forward(from: 0);
   }
