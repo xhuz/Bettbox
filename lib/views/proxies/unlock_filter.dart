@@ -182,7 +182,7 @@ class _EmptyMatches extends StatelessWidget {
   }
 }
 
-/// Groups are ordered by opening time. Tabs supply only the active group.
+/// Groups are ordered by opening time. Each tab supplies its own group.
 class UnlockFilter extends ConsumerWidget {
   const UnlockFilter({
     super.key,

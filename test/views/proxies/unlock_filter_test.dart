@@ -315,7 +315,18 @@ void main() {
           controller.animateTo(0);
           await tester.pumpAndSettle();
           expect(find.byType(ProxyCard), findsNWidgets(8));
-          controller.animateTo(1);
+          // The incoming group must be filtered before the tab index changes.
+          final drag = await tester.startGesture(
+            tester.getCenter(find.byType(TabBarView)),
+          );
+          await drag.moveBy(const Offset(-30, 0));
+          await tester.pump();
+          await drag.moveBy(const Offset(-160, 0));
+          await tester.pump();
+          expect(controller.index, 0);
+          expect(find.text('5/8'), findsOneWidget);
+          await drag.moveBy(const Offset(-180, 0));
+          await drag.up();
           await tester.pumpAndSettle();
           expect(find.text('5/8'), findsOneWidget);
         } else {

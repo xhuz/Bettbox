@@ -6,7 +6,6 @@ import 'package:bett_box/models/config.dart';
 import 'package:bett_box/providers/providers.dart';
 import 'package:bett_box/state.dart';
 import 'package:bett_box/widgets/widgets.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -379,31 +378,26 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
             ? _buildTvTabBar(groups)
             : _buildGroupTabBar(groups),
         Expanded(
-          child: ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) => UnlockFilter(
-              groups: [groups[controller.index]],
-              builder: (target, matches) => TabBarView(
-                controller: controller,
-                children: [
-                  for (final group in groups)
-                    KeepScope(
-                      keep: true,
-                      child: ProxyGroupView(
-                        key: _keyMap.putIfAbsent(
-                          group.name,
-                          () =>
-                              GlobalObjectKey<_ProxyGroupViewState>(group.name),
-                        ),
-                        matches: group.name == target ? matches : null,
-                        group: group,
-                        columns: columns,
-                        cardType: cardType,
+          child: TabBarView(
+            controller: controller,
+            children: [
+              for (final group in groups)
+                KeepScope(
+                  child: UnlockFilter(
+                    groups: [group],
+                    builder: (_, matches) => ProxyGroupView(
+                      key: _keyMap.putIfAbsent(
+                        group.name,
+                        () => GlobalObjectKey<_ProxyGroupViewState>(group.name),
                       ),
+                      matches: matches,
+                      group: group,
+                      columns: columns,
+                      cardType: cardType,
                     ),
-                ],
-              ),
-            ),
+                  ),
+                ),
+            ],
           ),
         ),
       ],
