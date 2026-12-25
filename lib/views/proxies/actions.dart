@@ -61,6 +61,7 @@ Future<void> showProxyActions(
         type: proxyGroup.type.name,
         onTap: onLocateGroup,
       ),
+      maxWidth: system.isDesktop ? 480 : 300,
     );
     return;
   }

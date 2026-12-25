@@ -35,7 +35,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   TabController? _tabController;
   final _hasMoreButtonNotifier = ValueNotifier<bool>(false);
   final _moreMenuOpenNotifier = ValueNotifier<bool>(false);
-  final ProxyGroupViewKeyMap _keyMap = {};
+  ProxyGroupViewKeyMap _keyMap = {};
 
   @override
   void initState() {
@@ -369,8 +369,37 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
       _updateTabController(groups.length, 0);
     }
 
-    _keyMap.removeWhere((name, _) => groups.getGroup(name) == null);
-    final controller = _tabController!;
+    final tabController = _tabController;
+    if (tabController == null) return const SizedBox();
+    final ProxyGroupViewKeyMap keyMap = {};
+    final children = groups.indexed.map((entry) {
+      final (index, group) = entry;
+      final key = _keyMap.putIfAbsent(
+        group.name,
+        () => GlobalObjectKey<_ProxyGroupViewState>(group.name),
+      );
+      keyMap[group.name] = key;
+      return ListenableBuilder(
+        listenable: tabController,
+        builder: (_, child) => KeepScope(
+          keep:
+              (tabController.index - index).abs() <= 1 ||
+              tabController.previousIndex == index,
+          child: child!,
+        ),
+        child: UnlockFilter(
+          groups: [group],
+          builder: (_, matches) => ProxyGroupView(
+            key: key,
+            matches: matches,
+            group: group,
+            columns: columns,
+            cardType: cardType,
+          ),
+        ),
+      );
+    }).toList();
+    _keyMap = keyMap;
     return Column(
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,27 +408,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
             ? _buildTvTabBar(groups)
             : _buildGroupTabBar(groups),
         Expanded(
-          child: TabBarView(
-            controller: controller,
-            children: [
-              for (final group in groups)
-                KeepScope(
-                  child: UnlockFilter(
-                    groups: [group],
-                    builder: (_, matches) => ProxyGroupView(
-                      key: _keyMap.putIfAbsent(
-                        group.name,
-                        () => GlobalObjectKey<_ProxyGroupViewState>(group.name),
-                      ),
-                      matches: matches,
-                      group: group,
-                      columns: columns,
-                      cardType: cardType,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          child: TabBarView(controller: tabController, children: children),
         ),
       ],
     );
@@ -533,7 +542,7 @@ class _ProxyGroupViewState extends ConsumerState<ProxyGroupView> {
         child: GridView.builder(
           key: _getPageStorageKey(),
           controller: _controller,
-          scrollCacheExtent: const ScrollCacheExtent.viewport(1.0),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(250),
           padding: EdgeInsets.only(
             top: 8,
             left: 16,

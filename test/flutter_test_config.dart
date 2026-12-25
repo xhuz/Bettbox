@@ -9,6 +9,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   routeIdleObserver.busy.value;
   MediaUnlockStateNotifier().state.value;
   mediaUnlockStore.results.value;
+  dashboardRefreshManager.dashboardSettled.value;
   LeakTesting.enable();
   LeakTesting.settings = LeakTesting.settings.withIgnored(
     createdByTestHelpers: true,
