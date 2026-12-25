@@ -30,94 +30,19 @@ jobs:
           - platform: android
             os: ubuntu-24.04
             arch: arm64
-          - platform: android
-            os: ubuntu-24.04
-            arch: amd64
-          - platform: android
-            os: ubuntu-24.04
-            arch: arm
-          - platform: android
-            os: ubuntu-24.04
-            arch: universal
-          - platform: android
-            os: ubuntu-24.04
-            arch: arm64
-            standard: true
-          - platform: android
-            os: ubuntu-24.04
-            arch: amd64
-            standard: true
-          - platform: android
-            os: ubuntu-24.04
-            arch: arm
-            standard: true
-          - platform: android
-            os: ubuntu-24.04
-            arch: universal
-            standard: true
           - platform: windows
             os: windows-2022
             arch: amd64
             sign: true
-          - platform: windows
-            os: windows-11-arm
-            arch: arm64
-            sign: true
-          - platform: windows
-            os: windows-2022
-            arch: amd64
-            compatible: true
-          - platform: windows
-            os: windows-2022
-            arch: amd64
-            standard: true
-            sign: true
-          - platform: windows
-            os: windows-11-arm
-            arch: arm64
-            standard: true
-          - platform: windows
-            os: windows-2022
-            arch: amd64
-            compatible: true
-            standard: true
-          - platform: macos
-            os: macos-26
-            arch: arm64
+            compatible: false
+            standard: false
           - platform: macos
             os: macos-26-intel
             arch: amd64
-          - platform: macos
-            os: macos-26
-            arch: arm64
-            standard: true
+          # Cross-compile on Intel to avoid the Apple Silicon runner queue.
           - platform: macos
             os: macos-26-intel
-            arch: amd64
-            standard: true
-          - platform: linux
-            os: ubuntu-22.04
-            arch: amd64
-          - platform: linux
-            os: ubuntu-24.04-arm
             arch: arm64
-          - platform: linux
-            os: ubuntu-22.04
-            arch: amd64
-            compatible: true
-          - platform: linux
-            os: ubuntu-22.04
-            arch: amd64
-            standard: true
-          - platform: linux
-            os: ubuntu-24.04-arm
-            arch: arm64
-            standard: true
-          - platform: linux
-            os: ubuntu-22.04
-            arch: amd64
-            compatible: true
-            standard: true
 
     steps:
       - name: Checkout
@@ -155,10 +80,6 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
-
-      - name: Setup Rust (Linux)
-        if: matrix.platform == 'linux'
-        uses: dtolnay/rust-toolchain@stable
 
       - name: Setup Rust (macOS)
         if: matrix.platform == 'macos'
@@ -219,16 +140,6 @@ jobs:
           yes | "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}" >/dev/null 2>&1 || true
           echo "ANDROID_NDK=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
 
-      - name: Install Dependencies (Linux)
-        if: matrix.platform == 'linux'
-        run: |
-          sudo sed -i 's/azure\.archive\.ubuntu\.com/archive.ubuntu.com/g' /etc/apt/sources.list /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/* 2>/dev/null || true
-          sudo sed -i 's/azure\.ports\.ubuntu\.com/ports.ubuntu.com/g' /etc/apt/sources.list /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/* 2>/dev/null || true
-          for i in {1..3}; do
-            sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::ForceIPv4=true && break || sleep 5
-          done
-          sudo apt-get install -y -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 -o Acquire::ForceIPv4=true --fix-missing libcurl4-openssl-dev ninja-build libgtk-3-dev rpm
-
       - name: Setup Golang
         uses: actions/setup-go@v6
         with:
@@ -241,44 +152,17 @@ jobs:
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
 
       - name: Ensure unzip (Windows)
-        if: ${{ matrix.platform == 'windows' && !contains(matrix.os, 'arm') }}
+        if: ${{ matrix.platform == 'windows' }}
         shell: bash
         run: command -v unzip || choco install unzip -y --no-progress
 
       - name: Setup Flutter
-        if: ${{ !contains(matrix.os, 'arm') }}
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
           cache: true
-          cache-key: flutter-${{ matrix.platform }}-${{ matrix.arch }}-${{ hashFiles('**/pubspec.lock') }}
+          cache-key: flutter-${{ matrix.platform }}-${{ runner.arch }}-${{ matrix.arch }}-${{ hashFiles('**/pubspec.lock') }}
           flutter-version-file: '.fvmrc'
-
-      - name: Setup Flutter (ARM)
-        if: ${{ contains(matrix.os, 'arm') }}
-        shell: bash
-        run: |
-          FLUTTER_VERSION="$(jq -er '.flutter | select(type == "string" and length > 0)' .fvmrc)"
-          FLUTTER_DIR="${RUNNER_TEMP}/flutter"
-          git clone --depth 1 --branch "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git "${FLUTTER_DIR}"
-          PUB_CACHE_DIR="${HOME}/.pub-cache"
-          mkdir -p "${PUB_CACHE_DIR}/bin"
-          if command -v cygpath >/dev/null 2>&1; then
-            FLUTTER_ROOT_VAL="$(cygpath -w "${FLUTTER_DIR}")"
-            PUB_CACHE_VAL="$(cygpath -w "${PUB_CACHE_DIR}")"
-            echo "$(cygpath -w "${FLUTTER_DIR}/bin")" >> "${GITHUB_PATH}"
-            echo "$(cygpath -w "${FLUTTER_DIR}/bin/cache/dart-sdk/bin")" >> "${GITHUB_PATH}"
-            echo "$(cygpath -w "${PUB_CACHE_DIR}/bin")" >> "${GITHUB_PATH}"
-          else
-            FLUTTER_ROOT_VAL="${FLUTTER_DIR}"
-            PUB_CACHE_VAL="${PUB_CACHE_DIR}"
-            echo "${FLUTTER_DIR}/bin" >> "${GITHUB_PATH}"
-            echo "${FLUTTER_DIR}/bin/cache/dart-sdk/bin" >> "${GITHUB_PATH}"
-            echo "${PUB_CACHE_DIR}/bin" >> "${GITHUB_PATH}"
-          fi
-          echo "FLUTTER_ROOT=${FLUTTER_ROOT_VAL}" >> "${GITHUB_ENV}"
-          echo "PUB_CACHE=${PUB_CACHE_VAL}" >> "${GITHUB_ENV}"
-          "${FLUTTER_DIR}/bin/flutter" --version
 
       - name: Clear Pub Cache Credentials
         shell: bash
@@ -304,6 +188,11 @@ jobs:
           flutter pub get
           dart run build_runner build
           dart setup.dart ${{ matrix.platform }} --arch ${{ matrix.arch }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }} ${{ matrix.compatible == true && '--compatible' || '' }} ${{ matrix.standard == true && '--standard' || '' }}
+
+      - name: Verify ARM64 DMG
+        if: matrix.platform == 'macos' && matrix.arch == 'arm64'
+        shell: bash
+        run: bash .github/scripts/verify-macos-arm64.sh dist/Bettbox-*-macos-arm64.dmg
 
       - name: Install SignPath (Windows)
         if: matrix.platform == 'windows' && matrix.sign == true && env.SIGNPATH_API_TOKEN != ''
@@ -546,11 +435,12 @@ jobs:
       
 
       - name: Upload Artifacts (macOS & Android)
-        if: matrix.platform != 'linux' && matrix.platform != 'windows'
+        if: matrix.platform == 'macos' || matrix.platform == 'android'
         uses: actions/upload-artifact@v7
         with:
           name: Bettbox-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}
           path: ./dist/*
+          if-no-files-found: error
           archive: false
           overwrite: true
 
@@ -560,6 +450,7 @@ jobs:
         with:
           name: Bettbox-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}-installer
           path: ./dist/*.exe
+          if-no-files-found: error
           archive: false
           overwrite: true
 
@@ -569,33 +460,7 @@ jobs:
         with:
           name: Bettbox-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}-portable
           path: ./dist/*.zip
-          archive: false
-          overwrite: true
-
-      - name: Upload DEB Artifact
-        if: matrix.platform == 'linux'
-        uses: actions/upload-artifact@v7
-        with:
-          name: Bettbox-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}-deb
-          path: ./dist/*.deb
-          archive: false
-          overwrite: true
-
-      - name: Upload AppImage Artifact
-        if: matrix.platform == 'linux' && matrix.arch == 'amd64'
-        uses: actions/upload-artifact@v7
-        with:
-          name: Bettbox-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}-AppImage
-          path: ./dist/*.AppImage
-          archive: false
-          overwrite: true
-
-      - name: Upload RPM Artifact
-        if: matrix.platform == 'linux' && matrix.arch == 'amd64'
-        uses: actions/upload-artifact@v7
-        with:
-          name: Bettbox-${{ matrix.platform }}-${{ matrix.arch }}${{ matrix.compatible == true && '-compatible' || '' }}${{ matrix.standard == true && '-standard' || '' }}-rpm
-          path: ./dist/*.rpm
+          if-no-files-found: error
           archive: false
           overwrite: true
 
@@ -682,18 +547,6 @@ jobs:
             fi
           done
 
-      - name: Detect existing release
-        id: release
-        if: ${{ env.SHOULD_RELEASE == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Release
         if: ${{ env.SHOULD_RELEASE == 'true' }}
         uses: softprops/action-gh-release@v3.0.0
@@ -702,19 +555,3 @@ jobs:
           body_path: './release.md'
           prerelease: ${{ env.IS_PRERELEASE == 'true' }}
           make_latest: ${{ contains(github.ref_name, '+') && 'true' || '' }}
-
-      - name: Dispatch AUR update
-        if: ${{ env.SHOULD_RELEASE == 'true' }}
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.AUR_UPDATER_TOKEN }}
-          REPO: ${{ vars.AUR_UPDATER_REPO || 'VillagerTom/bettbox-aur-updater' }}
-          FORCE: ${{ steps.release.outputs.exists }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::AUR_UPDATER_TOKEN is not set, skipping AUR update"
-            exit 0
-          fi
-          gh api -X POST "repos/$REPO/dispatches" \
-            -f event_type=bettbox-release \
-            -F "client_payload[force]=$FORCE"
